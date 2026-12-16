@@ -1,25 +1,35 @@
 import hmac
+import logging
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import select, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.rate_limit import clear_login_attempts, consume_login_attempt
+from app.core.mailer import send_password_reset
+from app.core.rate_limit import (
+    check_account_delay,
+    clear_login_attempts,
+    consume_login_attempt,
+    record_failed_login,
+    reset_account_delay,
+)
 from app.core.security import (
+    DUMMY_PASSWORD_HASH,
     digest_token,
+    match_totp,
     hash_password,
     new_csrf_token,
     new_session_token,
     verify_password,
-    verify_totp,
 )
 from app.db import get_db
 from app.models import User, UserSession
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
+logger = logging.getLogger("uvicorn.error")
 
 
 class LoginRequest(BaseModel):
@@ -164,19 +174,29 @@ def accept_invitation(payload: InviteAccept, response: Response, db: Session = D
 def login(request: Request, payload: LoginRequest, response: Response, db: Session = Depends(get_db)) -> UserResponse:
     email = str(payload.email).strip().lower()
     consume_login_attempt(request, email)
+    check_account_delay(email)
     user = db.scalar(select(User).where(User.email == email))
 
-    if user is None or not verify_password(user.password_hash, payload.password):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password.")
-    if not user.is_active:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled.")
-
-    if user.role == "admin" or user.totp_secret:
-        if not verify_totp(user.totp_secret, payload.totp_code):
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="A valid authenticator code is required.")
+    password_ok = verify_password(user.password_hash if user else DUMMY_PASSWORD_HASH, payload.password)
+    ok = user is not None and password_ok and user.is_active
+    if ok and (user.role == "admin" or user.totp_secret):
+        step = match_totp(user.totp_secret, payload.totp_code)
+        # A code is accepted once: its time step must be newer than the last one used.
+        ok = step is not None and db.execute(
+            update(User)
+            .where(User.id == user.id, or_(User.last_totp_step.is_(None), User.last_totp_step < step))
+            .values(last_totp_step=step)
+        ).rowcount == 1
+    if not ok:
+        record_failed_login(email)
+        # One message for every cause, so it does not confirm an email or a password.
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email, password or authenticator code."
+        )
 
     _start_session(db, response, user, timedelta(hours=settings.session_ttl_hours))
     clear_login_attempts(request, email)
+    reset_account_delay(email)
     return _user_response(user)
 
 
@@ -222,3 +242,66 @@ def setup_complete(
     )
     db.commit()
     return _user_response(user)
+
+
+class ForgotPassword(BaseModel):
+    email: EmailStr
+
+
+class ResetPassword(BaseModel):
+    token: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=12, max_length=256)
+
+
+def _mail_reset_link(email: str, token: str) -> None:
+    try:
+        send_password_reset(email, token)
+    except Exception:
+        logger.exception("Password reset email could not be sent.")
+
+
+@router.post("/password/forgot", status_code=status.HTTP_204_NO_CONTENT)
+def forgot_password(
+    request: Request,
+    payload: ForgotPassword,
+    background: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> None:
+    """Always 204: the answer does not reveal whether the account exists."""
+    email = str(payload.email).strip().lower()
+    consume_login_attempt(request, f"reset:{email}")
+    user = db.scalar(
+        select(User).where(User.email == email, User.is_active.is_(True), User.setup_required.is_(False))
+    )
+    if user is None:
+        return
+    token = new_session_token()
+    user.reset_hash = digest_token(token)
+    user.reset_expires_at = datetime.now(timezone.utc) + timedelta(minutes=30)
+    db.commit()
+    # Sent after the response, so response time does not differ for real accounts.
+    background.add_task(_mail_reset_link, user.email, token)
+
+
+@router.post("/password/reset", status_code=status.HTTP_204_NO_CONTENT)
+def reset_password(payload: ResetPassword, db: Session = Depends(get_db)) -> None:
+    new_hash = hash_password(payload.new_password)
+    row = db.execute(
+        update(User)
+        .where(
+            User.reset_hash == digest_token(payload.token),
+            User.reset_expires_at > datetime.now(timezone.utc),
+            User.is_active.is_(True),
+        )
+        .values(password_hash=new_hash, reset_hash=None, reset_expires_at=None)
+        .returning(User.id, User.email)
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_410_GONE, detail="This link is invalid, used or expired.")
+    db.execute(
+        update(UserSession)
+        .where(UserSession.user_id == row.id, UserSession.revoked_at.is_(None))
+        .values(revoked_at=datetime.now(timezone.utc))
+    )
+    db.commit()
+    reset_account_delay(row.email)

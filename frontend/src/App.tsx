@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import Invite from "./Invite";
-import { ApiError, getMe, type User } from "./api";
+import { ApiError, getMe, resetPassword, type User } from "./api";
+import Forgot from "./Forgot";
+import NewPassword from "./NewPassword";
 import Home from "./Home";
 import Login from "./Login";
 import Setup from "./Setup";
@@ -10,6 +12,18 @@ export default function App() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [error, setError] = useState("");
   const [invite, setInvite] = useState(() => new URLSearchParams(location.hash.slice(1)).get("invite"));
+
+  const [reset, setReset] = useState(() => new URLSearchParams(location.hash.slice(1)).get("reset"));
+  const [forgot, setForgot] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  async function saveReset(password: string) {
+    await resetPassword(reset!, password);
+    history.replaceState(null, "", location.pathname);
+    setReset(null);
+    setUser(null);
+    setNotice("Password changed. Sign in with the new password.");
+  }
 
   function accepted(invited: User) {
     history.replaceState(null, "", location.pathname);
@@ -31,7 +45,9 @@ export default function App() {
   return (
     <main>
       <h1>Secret Portal</h1>
-      {invite ? (
+      {reset ? (
+        <NewPassword onSave={saveReset} />
+      ) : invite ? (
         <Invite token={invite} onAccepted={accepted} />
       ) : user?.setup_required ? (
         <Setup onDone={setUser} />
@@ -40,7 +56,17 @@ export default function App() {
       ) : (
         <>
           {error && <p className="error">{error}</p>}
-          <Login onSignedIn={setUser} />
+          {notice && <p>{notice}</p>}
+          {forgot ? (
+            <Forgot onBack={() => setForgot(false)} />
+          ) : (
+            <>
+              <Login onSignedIn={setUser} />
+              <button className="link" onClick={() => setForgot(true)}>
+                Forgot password?
+              </button>
+            </>
+          )}
         </>
       )}
     </main>

@@ -74,6 +74,10 @@ export const resendInvite = async (id: number) => void (await post(`/admin/users
 export const completeSetup = async (new_password: string): Promise<User> =>
   (await post("/auth/setup/complete", { new_password })).json();
 
+export const forgotPassword = async (email: string) => void (await post("/auth/password/forgot", { email }));
+export const resetPassword = async (token: string, new_password: string) =>
+  void (await post("/auth/password/reset", { token, new_password }));
+
 export const listUsers = () => get<Account[]>("/admin/users");
 export const createEmployee = async (email: string) => void (await post("/admin/users", { email }));
 export const disableUser = async (id: number) => void (await post(`/admin/users/${id}/disable`));

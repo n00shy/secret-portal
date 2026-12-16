@@ -1,5 +1,7 @@
 import hashlib
+import hmac
 import secrets
+import time
 
 import pyotp
 from argon2 import PasswordHasher
@@ -55,8 +57,17 @@ def decrypt_totp_secret(encrypted_secret: str) -> str:
         raise RuntimeError("Unable to decrypt the stored TOTP secret.") from exc
 
 
-def verify_totp(encrypted_secret: str | None, code: str | None) -> bool:
+def match_totp(encrypted_secret: str | None, code: str | None) -> int | None:
+    """Return the time step the code belongs to (one step of clock drift), or None."""
     if not encrypted_secret or not code or len(code) != 6 or not code.isdigit():
-        return False
-    secret = decrypt_totp_secret(encrypted_secret)
-    return pyotp.TOTP(secret).verify(code, valid_window=1)
+        return None
+    totp = pyotp.TOTP(decrypt_totp_secret(encrypted_secret))
+    now_step = int(time.time()) // totp.interval
+    for step in (now_step - 1, now_step, now_step + 1):
+        if hmac.compare_digest(totp.at(step * totp.interval), code):
+            return step
+    return None
+
+
+# Verified when the email is unknown, so both cases cost the same time.
+DUMMY_PASSWORD_HASH = _password_hasher.hash(secrets.token_urlsafe(32))

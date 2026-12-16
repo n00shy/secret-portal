@@ -82,3 +82,63 @@ def clear_login_attempts(request: Request, email: str) -> None:
     except RedisError:
         # A successful authentication remains valid; the keys expire naturally.
         return
+
+
+# Per-account progressive delay, whatever IP the attempts come from. It applies to
+# unknown emails too, so it does not reveal which accounts exist.
+FREE_FAILURES = 4
+MAX_DELAY_SECONDS = 15 * 60
+FAILURE_MEMORY_SECONDS = 60 * 60
+
+
+def delay_for(failures: int) -> int:
+    if failures <= FREE_FAILURES:
+        return 0
+    return min(MAX_DELAY_SECONDS, 30 * 2 ** min(failures - FREE_FAILURES - 1, 10))
+
+
+def _account_keys(email: str) -> tuple[str, str]:
+    digest = hashlib.sha256(email.encode("utf-8")).hexdigest()
+    return f"login:fail:{digest}", f"login:delay:{digest}"
+
+
+def _unavailable() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Authentication is temporarily unavailable.",
+        headers={"Retry-After": "30"},
+    )
+
+
+def check_account_delay(email: str) -> None:
+    try:
+        with Redis.from_url(settings.redis_url, decode_responses=True) as client:
+            wait = client.ttl(_account_keys(email)[1])
+    except RedisError as exc:
+        raise _unavailable() from exc
+    if wait > 0:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many login attempts. Try again later.",
+            headers={"Retry-After": str(wait)},
+        )
+
+
+def record_failed_login(email: str) -> None:
+    fail_key, delay_key = _account_keys(email)
+    try:
+        with Redis.from_url(settings.redis_url, decode_responses=True) as client:
+            failures = client.incr(fail_key)
+            client.expire(fail_key, FAILURE_MEMORY_SECONDS)
+            if delay_for(failures):
+                client.set(delay_key, "1", ex=delay_for(failures))
+    except RedisError as exc:
+        raise _unavailable() from exc
+
+
+def reset_account_delay(email: str) -> None:
+    try:
+        with Redis.from_url(settings.redis_url, decode_responses=True) as client:
+            client.delete(*_account_keys(email))
+    except RedisError:
+        return  # the keys expire on their own

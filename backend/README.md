@@ -96,3 +96,10 @@ Environment variables are loaded through Pydantic Settings. Never commit `.env`,
 ## Email
 
 Set `SMTP_HOST`, `SMTP_PORT` (587, STARTTLS), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` and `APP_URL` (the public frontend URL) in `.env`. With no `SMTP_HOST` and `ENVIRONMENT=development`, the invitation link is printed in the API log instead. Set `ENVIRONMENT=production` when deploying.
+
+## Sign-in protection and password reset
+
+- Every failed login returns the same 401 message, and unknown emails cost the same password-hashing time.
+- A TOTP code is accepted once.
+- After 4 failures an account is delayed (30s, doubling, at most 15 minutes), whatever the IP. Someone can delay another user this way, which is why it is capped and never a permanent lock.
+- `POST /api/v1/auth/password/forgot` emails a 30-minute, single-use link; `/password/reset` sets the password and ends all sessions.

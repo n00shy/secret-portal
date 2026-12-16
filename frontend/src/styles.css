@@ -9,3 +9,4 @@ select { font: inherit; padding: 0.6rem; }
 ul { list-style: none; padding: 0; }
 li { border-top: 1px solid #8884; padding: 0.75rem 0; }
 code { overflow-wrap: anywhere; }
+.link { background: none; border: 0; padding: 0.75rem 0; text-decoration: underline; cursor: pointer; color: inherit; }
