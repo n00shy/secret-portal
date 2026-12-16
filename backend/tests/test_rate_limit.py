@@ -31,7 +31,7 @@ def test_rate_limiter_uses_shared_redis_atomic_script(monkeypatch):
     factory = MagicMock(return_value=redis_context)
     monkeypatch.setattr(rate_limit.Redis, "from_url", factory)
 
-    rate_limit.consume_login_attempt(make_request(), "employee@example.test")
+    rate_limit.consume_login_attempt(make_request(), "employee@example.com")
 
     redis_client.eval.assert_called_once()
     args = redis_client.eval.call_args.args
@@ -53,7 +53,7 @@ def test_rate_limiter_returns_429_when_limit_is_exceeded(monkeypatch):
     )
 
     try:
-        rate_limit.consume_login_attempt(make_request(), "employee@example.test")
+        rate_limit.consume_login_attempt(make_request(), "employee@example.com")
         assert False, "Expected HTTP 429"
     except HTTPException as exc:
         assert exc.status_code == 429
@@ -70,7 +70,7 @@ def test_rate_limiter_fails_closed_when_redis_is_unavailable(monkeypatch):
     )
 
     try:
-        rate_limit.consume_login_attempt(make_request(), "employee@example.test")
+        rate_limit.consume_login_attempt(make_request(), "employee@example.com")
         assert False, "Expected HTTP 503"
     except HTTPException as exc:
         assert exc.status_code == 503

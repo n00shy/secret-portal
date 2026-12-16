@@ -33,7 +33,7 @@ def client(monkeypatch):
     with TestingSessionLocal() as db:
         db.add(
             User(
-                email="employee@example.test",
+                email="employee@example.com",
                 password_hash=hash_password("Correct-Horse-Battery-42"),
                 role="employee",
                 is_active=True,
@@ -56,7 +56,7 @@ def client(monkeypatch):
 def test_login_me_and_logout_requires_csrf(client):
     login = client.post(
         "/api/v1/auth/login",
-        json={"email": "employee@example.test", "password": "Correct-Horse-Battery-42"},
+        json={"email": "employee@example.com", "password": "Correct-Horse-Battery-42"},
     )
     assert login.status_code == 200
     assert login.json()["role"] == "employee"
@@ -64,7 +64,7 @@ def test_login_me_and_logout_requires_csrf(client):
 
     me = client.get("/api/v1/auth/me")
     assert me.status_code == 200
-    assert me.json()["email"] == "employee@example.test"
+    assert me.json()["email"] == "employee@example.com"
 
     denied = client.post("/api/v1/auth/logout")
     assert denied.status_code == 403
@@ -83,7 +83,7 @@ def test_login_me_and_logout_requires_csrf(client):
 def test_invalid_password_is_rejected(client):
     response = client.post(
         "/api/v1/auth/login",
-        json={"email": "employee@example.test", "password": "not-the-password"},
+        json={"email": "employee@example.com", "password": "not-the-password"},
     )
     assert response.status_code == 401
 
@@ -100,7 +100,7 @@ def test_login_returns_rate_limit_response_before_password_check(client, monkeyp
     monkeypatch.setattr("app.api.auth.consume_login_attempt", reject)
     response = client.post(
         "/api/v1/auth/login",
-        json={"email": "employee@example.test", "password": "Correct-Horse-Battery-42"},
+        json={"email": "employee@example.com", "password": "Correct-Horse-Battery-42"},
     )
     assert response.status_code == 429
     assert response.headers["Retry-After"] == "120"

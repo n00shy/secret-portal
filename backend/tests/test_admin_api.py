@@ -32,13 +32,13 @@ def admin_client(monkeypatch):
 
     with testing_session() as db:
         admin = User(
-            email="admin@example.test",
+            email="admin@example.com",
             password_hash=hash_password("Correct-Horse-Battery-42"),
             role="admin",
             is_active=True,
         )
         employee = User(
-            email="employee@example.test",
+            email="employee@example.com",
             password_hash=hash_password("Correct-Horse-Battery-42"),
             role="employee",
             is_active=True,
@@ -104,7 +104,7 @@ def test_admin_disable_requires_csrf(admin_client):
 def test_admin_cannot_disable_own_account(admin_client):
     client, testing_session, _ = admin_client
     with testing_session() as db:
-        admin = db.scalar(select(User).where(User.email == "admin@example.test"))
+        admin = db.scalar(select(User).where(User.email == "admin@example.com"))
         admin_id = admin.id
 
     response = client.post(
