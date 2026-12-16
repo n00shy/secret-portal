@@ -53,13 +53,16 @@ Run the API:
 uvicorn app.main:app --reload
 ```
 
-Health check: `GET /health`\n\nRun the automated tests from `backend/` with `pytest -q`.
+Health check: `GET /health`
+
+Run the automated tests from `backend/` with `pytest -q`.
 
 ## Authentication API
 
 - `POST /api/v1/auth/login` — JSON body: `email`, `password`, and required `totp_code` for Admin (also required for employees if they have TOTP enabled).
 - `GET /api/v1/auth/me` — returns the authenticated account.
-- `POST /api/v1/auth/logout` — requires the CSRF cookie to be echoed in the `X-CSRF-Token` request header.\n- `POST /api/v1/admin/users/{user_id}/disable` — Admin-only; requires CSRF validation, disables an employee account, and revokes all of that employee's active sessions. Admin accounts and the current Admin session cannot be disabled through this endpoint.
+- `POST /api/v1/auth/logout` — requires the CSRF cookie to be echoed in the `X-CSRF-Token` request header.
+- `POST /api/v1/admin/users/{user_id}/disable` — Admin-only; requires CSRF validation, disables an employee account, and revokes all of that employee's active sessions. Admin accounts and the current Admin session cannot be disabled through this endpoint.
 
 The CSRF cookie is intentionally readable by the browser so the frontend can copy it into the request header. The session cookie is HttpOnly.
 
@@ -69,7 +72,8 @@ Environment variables are loaded through Pydantic Settings. Never commit `.env`,
 
 ## Current limitations
 
-- No invitation or employee provisioning API yet.\n- Employee disabling is implemented, but user listing, reactivation, and broader role management are not implemented.
+- No invitation or employee provisioning API yet.
+- Employee disabling is implemented, but user listing, reactivation, and broader role management are not implemented.
 - No password-reset email flow yet.
 - No login rate limiter yet; do not expose this API publicly until rate limiting and operational protections are added.
 - Admin TOTP enrollment is performed during the one-time bootstrap command. Employee TOTP enrollment is not implemented yet.
