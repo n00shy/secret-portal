@@ -26,6 +26,14 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+Start Redis locally in a separate terminal:
+
+```bash
+docker run --rm --name secret-portal-redis -p 6379:6379 redis:7-alpine
+```
+
+The default connection is `redis://localhost:6379/0`. Login deliberately returns HTTP 503 if Redis is unavailable; the brute-force protection is not silently bypassed.
+
 Create a local `.env` file (never commit it). Generate a Fernet key:
 
 ```bash
@@ -79,4 +87,4 @@ Environment variables are loaded through Pydantic Settings. Never commit `.env`,
 - Redis is required for login throttling. If Redis is unavailable, login returns HTTP 503 rather than bypassing protection. Configure trusted proxy handling before deploying behind a reverse proxy; the limiter deliberately does not trust arbitrary `X-Forwarded-For` headers.
 - Admin TOTP enrollment is performed during the one-time bootstrap command. Employee TOTP enrollment is not implemented yet.
 - The bootstrap command is intended for a single initial operator and must not be run concurrently.
-- Automated tests cover password/token primitives, employee login/logout, CSRF enforcement, and Admin employee disabling/session revocation. They still need to be executed in a dependency-complete environment before this milestone is considered verified.
+- Automated tests cover password/token primitives, employee login/logout, CSRF enforcement, Admin employee disabling/session revocation, and rate-limiter behavior using mocked Redis responses. They still need to be executed in a dependency-complete environment before this milestone is considered verified.
