@@ -8,7 +8,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     app_name: str = "Secret Portal API"
     environment: str = "development"
-    database_url: str = "sqlite:///./data/secret_portal.db"\n    redis_url: str = "redis://localhost:6379/0"\n    login_rate_limit_max_attempts: int = 5\n    login_rate_limit_window_seconds: int = 900
+    database_url: str = "sqlite:///./data/secret_portal.db"
+    redis_url: str = "redis://localhost:6379/0"
+    login_rate_limit_max_attempts: int = 5
+    login_rate_limit_window_seconds: int = 900
 
     session_cookie_name: str = "secret_portal_session"
     csrf_cookie_name: str = "secret_portal_csrf"
