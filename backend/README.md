@@ -53,7 +53,7 @@ Run the API:
 uvicorn app.main:app --reload
 ```
 
-Health check: `GET /health`
+Health check: `GET /health`\n\nRun the automated tests from `backend/` with `pytest -q`.
 
 ## Authentication API
 
@@ -74,4 +74,4 @@ Environment variables are loaded through Pydantic Settings. Never commit `.env`,
 - No login rate limiter yet; do not expose this API publicly until rate limiting and operational protections are added.
 - Admin TOTP enrollment is performed during the one-time bootstrap command. Employee TOTP enrollment is not implemented yet.
 - The bootstrap command is intended for a single initial operator and must not be run concurrently.
-- Automated tests cover security primitives only so far; endpoint integration tests and a full runtime verification are still required.
+- Automated tests cover password/token primitives and the employee login, CSRF-protected logout, and session invalidation flow. They still need to be executed in a dependency-complete environment before this milestone is considered verified.
