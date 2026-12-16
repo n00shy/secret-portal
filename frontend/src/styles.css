@@ -1,0 +1,6 @@
+:root { font-family: system-ui, sans-serif; color-scheme: light dark; }
+main { max-width: 22rem; margin: 4rem auto; padding: 0 1rem; }
+form, label { display: flex; flex-direction: column; gap: 0.35rem; }
+form { gap: 1rem; }
+input, button { font: inherit; padding: 0.6rem; }
+.error { color: #d33; }
