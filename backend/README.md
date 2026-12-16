@@ -4,27 +4,74 @@ FastAPI application for the Secret Portal.
 
 ## Current implementation
 
-- FastAPI application entry point and health endpoint.
-- SQLAlchemy database configuration for SQLite.
-- Initial user and server-side session models.
-- Argon2id password hashing and opaque session/CSRF token primitives.
-- SQLite foreign-key enforcement and WAL mode.
+- FastAPI application and health endpoint.
+- SQLite / SQLAlchemy database configuration.
+- Alembic migration for users and server-side sessions.
+- Argon2id password hashing.
+- Opaque random session and CSRF tokens; only token digests are stored.
+- Login, current-user and logout endpoints.
+- HttpOnly session cookie and CSRF double-submit validation.
+- Mandatory TOTP verification for Admin accounts.
+- TOTP secrets encrypted at rest using a key supplied outside the repository.
+- One-time local Admin bootstrap command; no public registration endpoint.
 
 ## Local development
 
-From the `backend/` directory:
+From this directory:
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+```
+
+Create a local `.env` file (never commit it). Generate a Fernet key:
+
+```bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Set the generated value as `TOTP_ENCRYPTION_KEY`. For local HTTP development only, set `COOKIE_SECURE=false`. Production must use HTTPS and keep secure cookies enabled.
+
+Apply the schema:
+
+```bash
+alembic upgrade head
+```
+
+Create the first Admin account:
+
+```bash
+python -m app.cli create-admin --email admin@example.com
+```
+
+The command prompts for the password and prints a TOTP provisioning URI once. Add it to an authenticator app and keep the authenticator available. The database must already be migrated and must not contain users.
+
+Run the API:
+
+```bash
 uvicorn app.main:app --reload
 ```
 
-The API health endpoint is available at `/health`.
+Health check: `GET /health`
 
-The database schema is intentionally not auto-created at application startup. Alembic migrations and the authentication workflows will be added before account data is used.
+## Authentication API
+
+- `POST /api/v1/auth/login` — JSON body: `email`, `password`, and required `totp_code` for Admin (also required for employees if they have TOTP enabled).
+- `GET /api/v1/auth/me` — returns the authenticated account.
+- `POST /api/v1/auth/logout` — requires the CSRF cookie to be echoed in the `X-CSRF-Token` request header.
+
+The CSRF cookie is intentionally readable by the browser so the frontend can copy it into the request header. The session cookie is HttpOnly.
 
 ## Configuration
 
-Settings are read from environment variables or a local `.env` file. Do not commit real credentials, encryption keys, or production configuration. The default cookie setting is secure-only and therefore expects HTTPS when authentication cookies are introduced.
+Environment variables are loaded through Pydantic Settings. Never commit `.env`, real credentials, TOTP encryption keys, session tokens, or production configuration.
+
+## Current limitations
+
+- No invitation or employee provisioning API yet.
+- No password-reset email flow yet.
+- No login rate limiter yet; do not expose this API publicly until rate limiting and operational protections are added.
+- Admin TOTP enrollment is performed during the one-time bootstrap command. Employee TOTP enrollment is not implemented yet.
+- The bootstrap command is intended for a single initial operator and must not be run concurrently.
+- Automated tests cover security primitives only so far; endpoint integration tests and a full runtime verification are still required.
