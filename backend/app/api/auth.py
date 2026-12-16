@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.security import (
+from app.core.rate_limit import clear_login_attempts, consume_login_attempt\nfrom app.core.security import (
     digest_token,
     new_csrf_token,
     new_session_token,
