@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/secret_portal.db"
     redis_url: str = "redis://localhost:6379/0"
     login_rate_limit_max_attempts: int = 5
+    login_rate_limit_ip_max_attempts: int = 30
     login_rate_limit_window_seconds: int = 900
 
     session_cookie_name: str = "secret_portal_session"
