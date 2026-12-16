@@ -1,4 +1,14 @@
-export type User = { id: number; email: string; role: string };
+export type User = { id: number; email: string; role: string; setup_required: boolean };
+export type Account = User & { is_active: boolean };
+export type Colleague = { id: number; email: string };
+export type TokenRequest = {
+  id: number;
+  requester_email: string;
+  owner_email: string;
+  reason: string;
+  status: "pending" | "sent" | "opened" | "revoked" | "expired";
+  expires_at: string | null;
+};
 
 export class ApiError extends Error {
   constructor(
@@ -49,3 +59,30 @@ export async function login(email: string, password: string, totpCode: string): 
 export async function logout(): Promise<void> {
   await request("/auth/logout", { method: "POST" });
 }
+
+async function get<T>(path: string): Promise<T> {
+  return (await request(path)).json();
+}
+
+function post(path: string, body?: object): Promise<Response> {
+  return request(path, { method: "POST", body: body && JSON.stringify(body) });
+}
+
+export const acceptInvite = async (token: string): Promise<User> =>
+  (await post("/auth/invite/accept", { token })).json();
+export const resendInvite = async (id: number) => void (await post(`/admin/users/${id}/invite`));
+export const completeSetup = async (new_password: string): Promise<User> =>
+  (await post("/auth/setup/complete", { new_password })).json();
+
+export const listUsers = () => get<Account[]>("/admin/users");
+export const createEmployee = async (email: string) => void (await post("/admin/users", { email }));
+export const disableUser = async (id: number) => void (await post(`/admin/users/${id}/disable`));
+
+export const listColleagues = () => get<Colleague[]>("/colleagues");
+export const listRequests = () => get<{ incoming: TokenRequest[]; outgoing: TokenRequest[] }>("/requests");
+export const createRequest = async (owner_id: number, reason: string) =>
+  void (await post("/requests", { owner_id, reason }));
+export const sendToken = async (id: number, token: string) => void (await post(`/requests/${id}/send`, { token }));
+export const revokeToken = async (id: number) => void (await post(`/requests/${id}/revoke`));
+export const openToken = async (id: number): Promise<{ token: string }> =>
+  (await post(`/requests/${id}/open`)).json();

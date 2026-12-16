@@ -29,7 +29,7 @@ pip install -r requirements.txt
 Start Redis locally in a separate terminal:
 
 ```bash
-docker run --rm --name secret-portal-redis -p 6379:6379 redis:7-alpine
+docker run --rm --name secret-portal-redis -p 127.0.0.1:6379:6379 redis:7-alpine redis-server --save "" --appendonly no
 ```
 
 The default connection is `redis://localhost:6379/0`. Login deliberately returns HTTP 503 if Redis is unavailable; the brute-force protection is not silently bypassed.
@@ -40,7 +40,7 @@ Create a local `.env` file (never commit it). Generate a Fernet key:
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Set the generated value as `TOTP_ENCRYPTION_KEY`. For local HTTP development only, set `COOKIE_SECURE=false`. Production must use HTTPS and keep secure cookies enabled. You can override `REDIS_URL`, `LOGIN_RATE_LIMIT_MAX_ATTEMPTS`, `LOGIN_RATE_LIMIT_IP_MAX_ATTEMPTS`, and `LOGIN_RATE_LIMIT_WINDOW_SECONDS` through the environment.
+Set the generated value as `TOTP_ENCRYPTION_KEY`. Run the command again and set the second value as `SECRET_ENCRYPTION_KEY`. For local HTTP development only, set `COOKIE_SECURE=false`. Production must use HTTPS and keep secure cookies enabled. You can override `REDIS_URL`, `LOGIN_RATE_LIMIT_MAX_ATTEMPTS`, `LOGIN_RATE_LIMIT_IP_MAX_ATTEMPTS`, and `LOGIN_RATE_LIMIT_WINDOW_SECONDS` through the environment.
 
 Apply the schema:
 
@@ -68,7 +68,7 @@ Run the automated tests from `backend/` with `pytest -q`.
 
 ## Authentication API
 
-- `POST /api/v1/auth/login` — JSON body: `email`, `password`, and required `totp_code` for Admin (also required for employees if they have TOTP enabled).
+- `POST /api/v1/auth/login` — JSON body: `email`, `password`, and required `totp_code` for Admin (employees sign in with email and password).
 - `GET /api/v1/auth/me` — returns the authenticated account.
 - `POST /api/v1/auth/logout` — requires the CSRF cookie to be echoed in the `X-CSRF-Token` request header.
 - `POST /api/v1/admin/users/{user_id}/disable` — Admin-only; requires CSRF validation, disables an employee account, and revokes all of that employee's active sessions. Admin accounts and the current Admin session cannot be disabled through this endpoint.
@@ -81,10 +81,18 @@ Environment variables are loaded through Pydantic Settings. Never commit `.env`,
 
 ## Current limitations
 
-- No invitation or employee provisioning API yet.
-- Employee disabling is implemented, but user listing, reactivation, and broader role management are not implemented.
+- Reactivation and broader role management are not implemented.
 - No password-reset email flow yet.
 - Redis is required for login throttling. If Redis is unavailable, login returns HTTP 503 rather than bypassing protection. Configure trusted proxy handling before deploying behind a reverse proxy; the limiter deliberately does not trust arbitrary `X-Forwarded-For` headers.
-- Admin TOTP enrollment is performed during the one-time bootstrap command. Employee TOTP enrollment is not implemented yet.
 - The bootstrap command is intended for a single initial operator and must not be run concurrently.
-- Automated tests cover password/token primitives, employee login/logout, CSRF enforcement, Admin employee disabling/session revocation, and rate-limiter behavior using mocked Redis responses. They still need to be executed in a dependency-complete environment before this milestone is considered verified.
+
+## Token requests
+
+- The Admin invites employees (`POST /api/v1/admin/users`). The emailed link is valid for 24 hours and works once (`/api/v1/auth/invite/accept`); the employee then sets a password (`/setup/complete`) and signs in with email and password. TOTP is required for the Admin only. Pending invitations can be resent (`/admin/users/{id}/invite`).
+- An employee requests a token from a colleague (`POST /api/v1/requests`); the colleague sends it (`/{id}/send`) and can revoke it before it is opened (`/{id}/revoke`).
+- The requester can open it once (`/{id}/open`). It is kept only in Redis, encrypted, for up to 24 hours. SQLite stores only the request and its state.
+- Keep Redis persistence disabled so secrets are not written to disk. A Redis restart drops unopened tokens.
+
+## Email
+
+Set `SMTP_HOST`, `SMTP_PORT` (587, STARTTLS), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` and `APP_URL` (the public frontend URL) in `.env`. With no `SMTP_HOST` and `ENVIRONMENT=development`, the invitation link is printed in the API log instead. Set `ENVIRONMENT=production` when deploying.

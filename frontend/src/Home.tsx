@@ -1,5 +1,7 @@
 import { useState } from "react";
+import Admin from "./Admin";
 import { ApiError, logout, type User } from "./api";
+import Requests from "./Requests";
 
 export default function Home({ user, onSignedOut }: { user: User; onSignedOut: () => void }) {
   const [error, setError] = useState("");
@@ -19,12 +21,13 @@ export default function Home({ user, onSignedOut }: { user: User; onSignedOut: (
     <section>
       <p>Signed in as {user.email}</p>
       <p>Role: {user.role}</p>
+      <button onClick={signOut}>Sign out</button>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <button onClick={signOut}>Sign out</button>
+      {user.role === "admin" ? <Admin /> : <Requests />}
     </section>
   );
 }

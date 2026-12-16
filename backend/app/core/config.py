@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     cookie_samesite: str = "lax"
     totp_encryption_key: SecretStr | None = None
+    secret_encryption_key: SecretStr | None = None
+    app_url: str = "http://localhost:5173"
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",
