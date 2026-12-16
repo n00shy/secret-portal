@@ -65,12 +65,19 @@ def consume_login_attempt(request: Request, email: str) -> None:
         )
 
 
+_CLEAR_SUCCESS_SCRIPT = """
+for i = 1, #KEYS do
+    local remaining = redis.call('DECR', KEYS[i])
+    if remaining <= 0 then redis.call('DEL', KEYS[i]) end
+end
+"""
+
 def clear_login_attempts(request: Request, email: str) -> None:
     client_ip = request.client.host if request.client else "unknown"
     ip_key, pair_key = _keys(client_ip, email)
     try:
         with Redis.from_url(settings.redis_url, decode_responses=True) as client:
-            client.delete(ip_key, pair_key)
+            client.eval(_CLEAR_SUCCESS_SCRIPT, 2, ip_key, pair_key)
     except RedisError:
         # A successful authentication remains valid; the keys expire naturally.
         return
