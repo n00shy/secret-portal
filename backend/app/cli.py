@@ -5,7 +5,7 @@ import pyotp
 from sqlalchemy import func, select
 
 from app.core.security import encrypt_totp_secret, hash_password
-from app.db import Base, SessionLocal, engine
+from app.db import SessionLocal
 from app.models import User
 
 
@@ -26,7 +26,6 @@ def create_admin(email: str) -> None:
     totp_secret = pyotp.random_base32()
     encrypted_totp_secret = encrypt_totp_secret(totp_secret)
 
-    Base.metadata.create_all(bind=engine)
     with SessionLocal() as db:
         user_count = db.scalar(select(func.count()).select_from(User)) or 0
         if user_count:
