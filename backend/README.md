@@ -9,7 +9,7 @@ FastAPI application for the Secret Portal.
 - Alembic migration for users and server-side sessions.
 - Argon2id password hashing.
 - Opaque random session and CSRF tokens; only token digests are stored.
-- Login, current-user and logout endpoints.
+- Login, current-user and logout endpoints.\n- Redis-backed atomic login throttling: 5 attempts per IP/email pair and 30 attempts per client IP per 15-minute window.
 - HttpOnly session cookie and CSRF double-submit validation.
 - Mandatory TOTP verification for Admin accounts.
 - TOTP secrets encrypted at rest using a key supplied outside the repository.
@@ -31,7 +31,7 @@ Create a local `.env` file (never commit it). Generate a Fernet key:
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Set the generated value as `TOTP_ENCRYPTION_KEY`. For local HTTP development only, set `COOKIE_SECURE=false`. Production must use HTTPS and keep secure cookies enabled.
+Set the generated value as `TOTP_ENCRYPTION_KEY`. For local HTTP development only, set `COOKIE_SECURE=false`. Production must use HTTPS and keep secure cookies enabled. You can override `REDIS_URL`, `LOGIN_RATE_LIMIT_MAX_ATTEMPTS`, `LOGIN_RATE_LIMIT_IP_MAX_ATTEMPTS`, and `LOGIN_RATE_LIMIT_WINDOW_SECONDS` through the environment.
 
 Apply the schema:
 
@@ -75,7 +75,7 @@ Environment variables are loaded through Pydantic Settings. Never commit `.env`,
 - No invitation or employee provisioning API yet.
 - Employee disabling is implemented, but user listing, reactivation, and broader role management are not implemented.
 - No password-reset email flow yet.
-- No login rate limiter yet; do not expose this API publicly until rate limiting and operational protections are added.
+- Redis is required for login throttling. If Redis is unavailable, login returns HTTP 503 rather than bypassing protection. Configure trusted proxy handling before deploying behind a reverse proxy; the limiter deliberately does not trust arbitrary `X-Forwarded-For` headers.
 - Admin TOTP enrollment is performed during the one-time bootstrap command. Employee TOTP enrollment is not implemented yet.
 - The bootstrap command is intended for a single initial operator and must not be run concurrently.
 - Automated tests cover password/token primitives, employee login/logout, CSRF enforcement, and Admin employee disabling/session revocation. They still need to be executed in a dependency-complete environment before this milestone is considered verified.
