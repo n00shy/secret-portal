@@ -86,3 +86,21 @@ def test_invalid_password_is_rejected(client):
         json={"email": "employee@example.test", "password": "not-the-password"},
     )
     assert response.status_code == 401
+
+def test_login_returns_rate_limit_response_before_password_check(client, monkeypatch):
+    from fastapi import HTTPException
+
+    def reject(_request, _email):
+        raise HTTPException(
+            status_code=429,
+            detail="Too many login attempts. Try again later.",
+            headers={"Retry-After": "120"},
+        )
+
+    monkeypatch.setattr("app.api.auth.consume_login_attempt", reject)
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": "employee@example.test", "password": "Correct-Horse-Battery-42"},
+    )
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "120"
