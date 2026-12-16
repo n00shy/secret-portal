@@ -8,16 +8,16 @@ from app.core.config import settings
 
 _LOGIN_LIMIT_SCRIPT = """
 local ip_count = redis.call('INCR', KEYS[1])
-if ip_count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[2]) end
+if ip_count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[3]) end
 
 local pair_count = redis.call('INCR', KEYS[2])
-if pair_count == 1 then redis.call('EXPIRE', KEYS[2], ARGV[2]) end
+if pair_count == 1 then redis.call('EXPIRE', KEYS[2], ARGV[3]) end
 
 local ip_ttl = redis.call('TTL', KEYS[1])
 local pair_ttl = redis.call('TTL', KEYS[2])
 local retry_after = math.max(ip_ttl, pair_ttl)
 
-if ip_count > tonumber(ARGV[1]) or pair_count > tonumber(ARGV[1]) then
+if ip_count > tonumber(ARGV[1]) or pair_count > tonumber(ARGV[2]) then
     return {0, retry_after}
 end
 
@@ -45,6 +45,7 @@ def consume_login_attempt(request: Request, email: str) -> None:
                 2,
                 ip_key,
                 pair_key,
+                settings.login_rate_limit_ip_max_attempts,
                 settings.login_rate_limit_max_attempts,
                 settings.login_rate_limit_window_seconds,
             )
