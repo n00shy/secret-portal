@@ -1,0 +1,36 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    app_name: str = "Secret Portal API"
+    environment: str = "development"
+    database_url: str = "sqlite:///./data/secret_portal.db"
+
+    session_cookie_name: str = "secret_portal_session"
+    csrf_cookie_name: str = "secret_portal_csrf"
+    session_ttl_hours: int = 12
+    cookie_secure: bool = True
+    cookie_samesite: str = "lax"
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    settings = Settings()
+    if settings.database_url.startswith("sqlite:///"):
+        db_path = settings.database_url.removeprefix("sqlite:///")
+        if db_path != ":memory:":
+            Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+    return settings
+
+
+settings = get_settings()
