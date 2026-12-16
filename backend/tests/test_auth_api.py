@@ -43,6 +43,8 @@ def client(monkeypatch):
 
     app.dependency_overrides[get_db] = override_get_db
     monkeypatch.setattr(settings, "cookie_secure", False)
+    monkeypatch.setattr("app.api.auth.consume_login_attempt", lambda request, email: None)
+    monkeypatch.setattr("app.api.auth.clear_login_attempts", lambda request, email: None)
     with TestClient(app) as test_client:
         yield test_client
 
