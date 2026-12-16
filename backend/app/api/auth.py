@@ -7,7 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.rate_limit import clear_login_attempts, consume_login_attempt\nfrom app.core.security import (
+from app.core.rate_limit import clear_login_attempts, consume_login_attempt
+from app.core.security import (
     digest_token,
     new_csrf_token,
     new_session_token,
@@ -106,8 +107,9 @@ def require_csrf(request: Request, session: UserSession) -> None:
 
 
 @router.post("/login", response_model=UserResponse)
-def login(payload: LoginRequest, response: Response, db: Session = Depends(get_db)) -> UserResponse:
+def login(request: Request, payload: LoginRequest, response: Response, db: Session = Depends(get_db)) -> UserResponse:
     email = str(payload.email).strip().lower()
+    consume_login_attempt(request, email)
     user = db.scalar(select(User).where(User.email == email))
 
     if user is None or not verify_password(user.password_hash, payload.password):
@@ -131,6 +133,7 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
         )
     )
     db.commit()
+    clear_login_attempts(request, email)
     _set_auth_cookies(response, session_token, csrf_token, expires)
     return UserResponse(id=user.id, email=user.email, role=user.role)
 
