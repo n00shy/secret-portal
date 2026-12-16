@@ -9,7 +9,8 @@ FastAPI application for the Secret Portal.
 - Alembic migration for users and server-side sessions.
 - Argon2id password hashing.
 - Opaque random session and CSRF tokens; only token digests are stored.
-- Login, current-user and logout endpoints.\n- Redis-backed atomic login throttling: 5 attempts per IP/email pair and 30 attempts per client IP per 15-minute window.
+- Login, current-user and logout endpoints.
+- Redis-backed atomic login throttling: 5 attempts per IP/email pair and 30 attempts per client IP per 15-minute window.
 - HttpOnly session cookie and CSRF double-submit validation.
 - Mandatory TOTP verification for Admin accounts.
 - TOTP secrets encrypted at rest using a key supplied outside the repository.
