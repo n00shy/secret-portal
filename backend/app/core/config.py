@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +15,7 @@ class Settings(BaseSettings):
     session_ttl_hours: int = 12
     cookie_secure: bool = True
     cookie_samesite: str = "lax"
+    totp_encryption_key: SecretStr | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",
