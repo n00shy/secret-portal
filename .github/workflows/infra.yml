@@ -80,7 +80,7 @@ jobs:
   # Runs only after a human approves the "production" environment.
   apply:
     needs: plan
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.AWS_APPLY_ROLE_ARN != ''
+    if: false # temporarily disabled; Terraform Plan remains enabled
     runs-on: ubuntu-latest
     environment: production
     permissions:
