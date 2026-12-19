@@ -1,5 +1,5 @@
 resource "aws_dlm_lifecycle_policy" "data" {
-  description        = "Daily snapshots of the Secret Portal data volume, kept for 7 days"
+  description        = "Daily snapshots of the Secret Portal data volume - keep 7 days"
   execution_role_arn = var.dlm_role_arn
   state              = "ENABLED"
 
