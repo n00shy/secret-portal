@@ -6,7 +6,10 @@ data "aws_caller_identity" "current" {}
 locals {
   account_id = data.aws_caller_identity.current.account_id
   oidc_arn   = var.create_oidc_provider ? aws_iam_openid_connect_provider.github[0].arn : data.aws_iam_openid_connect_provider.github[0].arn
-  sub_prefix = "repo:${var.github_repo}"
+
+  # GitHub repositories created on/after 2026-07-15 use immutable OIDC
+  # subjects containing the owner ID and repository ID.
+  sub_prefix = "repo:n00shy@262356215/secret-portal@1499761240"
   boundary   = "arn:aws:iam::${local.account_id}:policy/secret-portal-boundary"
 }
 
