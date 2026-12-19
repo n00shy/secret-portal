@@ -1,0 +1,32 @@
+#!/bin/bash
+# First boot only. Output goes to /var/log/secret-portal-bootstrap.log
+set -euxo pipefail
+exec > >(tee -a /var/log/secret-portal-bootstrap.log) 2>&1
+
+# --- persistent data disk (holds the SQLite database and monitoring data) ---
+VOL="${data_volume_id}"
+DEV="/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_$(echo "$VOL" | tr -d '-')"
+for _ in $(seq 60); do
+  [ -e "$DEV" ] && break
+  sleep 5
+done
+[ -e "$DEV" ] || { echo "data volume did not appear"; exit 1; }
+# Only format a blank disk, so a re-attached volume keeps its data.
+blkid "$DEV" || mkfs.ext4 -L k3sdata "$DEV"
+mkdir -p /var/lib/rancher/k3s/storage
+grep -q k3sdata /etc/fstab || echo "LABEL=k3sdata /var/lib/rancher/k3s/storage ext4 defaults,nofail 0 2" >> /etc/fstab
+mount -a
+
+# --- k3s (single node). The API on 6443 is not exposed: reach it through SSM. ---
+until curl -fsS -o /dev/null https://get.k3s.io; do sleep 5; done
+curl -fsSL https://get.k3s.io | \
+  INSTALL_K3S_VERSION="${k3s_version}" \
+  sh -s - server --write-kubeconfig-mode 600 --secrets-encryption
+
+# --- AWS CLI, to read the secrets from Parameter Store ---
+for _ in $(seq 20); do
+  snap install aws-cli --classic && break
+  sleep 10
+done
+
+echo "bootstrap finished"
