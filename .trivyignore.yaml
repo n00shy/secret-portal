@@ -1,0 +1,16 @@
+# Temporary: nginx 1.30.7-r0 fixes these but is not yet in the Alpine repo
+# (apk upgrade already runs). TLS/mail modules are not used here: TLS ends at Traefik.
+# Expires so it resurfaces if forgotten.
+vulnerabilities:
+  - id: CVE-2026-113425
+    expired_at: 2027-01-15
+  - id: CVE-2026-118899
+    expired_at: 2027-01-15
+  - id: CVE-2026-121810
+    expired_at: 2027-01-15
+  - id: CVE-2026-123007
+    expired_at: 2027-01-15
+  - id: CVE-2026-123633
+    expired_at: 2027-01-15
+  - id: CVE-2026-123634
+    expired_at: 2027-01-15

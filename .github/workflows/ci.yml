@@ -101,6 +101,7 @@ jobs:
           image-ref: scan:${{ matrix.component }}
           severity: HIGH,CRITICAL
           ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
           exit-code: "1"
 
       # Published for amd64 and arm64 (t4g instances are arm64).
