@@ -1,0 +1,11 @@
+# Keep the visitor's real IP. Without this the login rate limiter would see one shared address.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    service:
+      spec:
+        externalTrafficPolicy: Local

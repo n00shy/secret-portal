@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: secret-portal-config
+  namespace: secret-portal
+data:
+  ENVIRONMENT: "production"
+  APP_URL: "https://${APP_HOST}"
+  COOKIE_SECURE: "true"
+  REDIS_URL: "redis://redis:6379/0"
+  # Trust X-Forwarded-For only from pods (Traefik); a NetworkPolicy restricts who can reach the backend.
+  FORWARDED_ALLOW_IPS: "10.42.0.0/16"
+  SMTP_HOST: "${SMTP_HOST}"
+  SMTP_PORT: "587"
+  SMTP_USER: "${SMTP_USER}"
+  SMTP_FROM: "${SMTP_USER}"

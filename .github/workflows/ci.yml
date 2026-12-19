@@ -60,8 +60,19 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=high
 
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install kubernetes-validate pyyaml
+      - run: python deploy/validate.py
+      - run: shellcheck deploy/deploy.sh infra/scripts/*.sh
+
   images:
-    needs: [secrets-scan, backend, frontend]
+    needs: [secrets-scan, backend, frontend, manifests]
     runs-on: ubuntu-latest
     permissions:
       contents: read
