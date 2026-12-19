@@ -6,6 +6,8 @@ COPY requirements.txt .
 RUN /opt/venv/bin/pip install -r requirements.txt
 
 FROM python:3.12-slim
+LABEL org.opencontainers.image.source="https://github.com/n00shy/secret-portal" \
+      org.opencontainers.image.description="Secret Portal backend"
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
