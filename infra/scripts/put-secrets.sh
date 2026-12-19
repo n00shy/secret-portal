@@ -3,7 +3,8 @@
 # Existing parameters are never overwritten. Run from AWS CloudShell.
 set -euo pipefail
 
-REGION="${AWS_REGION:-us-west-1}"
+REGION="us-west-1"
+export AWS_REGION="$REGION" AWS_DEFAULT_REGION="$REGION"
 PREFIX="/secret-portal"
 
 for name in totp-encryption-key secret-encryption-key; do
