@@ -23,7 +23,7 @@ From this directory:
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
 Start Redis locally in a separate terminal:
@@ -103,3 +103,11 @@ Set `SMTP_HOST`, `SMTP_PORT` (587, STARTTLS), `SMTP_USER`, `SMTP_PASSWORD`, `SMT
 - A TOTP code is accepted once.
 - After 4 failures an account is delayed (30s, doubling, at most 15 minutes), whatever the IP. Someone can delay another user this way, which is why it is capped and never a permanent lock.
 - `POST /api/v1/auth/password/forgot` emails a 30-minute, single-use link; `/password/reset` sets the password and ends all sessions.
+
+## Container image
+
+`backend/Dockerfile` builds a runtime-only image (no pytest) that runs as UID 10001. The SQLite file lives in `/app/data`, so mount a persistent volume there and make it writable by that UID (in Kubernetes: `fsGroup: 10001`).
+
+- Migrations are a separate step with the same image: `alembic upgrade head`.
+- Behind a reverse proxy set `FORWARDED_ALLOW_IPS` to the proxy address, otherwise the login rate limiter sees the proxy as the only client.
+- Run a single replica while the database is SQLite.
