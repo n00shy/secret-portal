@@ -2,7 +2,8 @@
 # Creates the private S3 bucket that holds Terraform state. Run once from AWS CloudShell.
 set -euo pipefail
 
-REGION="${AWS_REGION:-us-west-1}"
+REGION="us-west-1"   # fixed on purpose: CloudShell exports AWS_REGION of the console region
+export AWS_REGION="$REGION" AWS_DEFAULT_REGION="$REGION"
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 BUCKET="secret-portal-tfstate-${ACCOUNT}-${REGION}"
 
