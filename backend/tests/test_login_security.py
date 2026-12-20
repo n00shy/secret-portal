@@ -68,3 +68,21 @@ def test_delayed_account_is_rejected(monkeypatch):
     with pytest.raises(HTTPException) as error:
         rate_limit.check_account_delay("a@example.com")
     assert error.value.status_code == 429
+
+
+def test_reset_admin_totp_replaces_secret(portal, monkeypatch, capsys):
+    import contextlib
+
+    from sqlalchemy import select
+
+    from app.cli import reset_admin_totp
+    from app.db import get_db
+    from app.models import User
+
+    db = next(app.dependency_overrides[get_db]())
+    monkeypatch.setattr("app.cli.SessionLocal", lambda: contextlib.nullcontext(db))
+    old = db.scalar(select(User).where(User.email == "admin@example.com")).totp_secret
+    reset_admin_totp("admin@example.com")
+    user = db.scalar(select(User).where(User.email == "admin@example.com"))
+    assert user.totp_secret != old and user.last_totp_step is None
+    assert "otpauth://" in capsys.readouterr().out
