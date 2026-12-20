@@ -121,6 +121,8 @@ kubectl -n secret-portal exec deploy/backend -- python -c "import pyotp;from app
 
 If the codes match, the password is the problem: use "Forgot password".
 
+If the server code works but your authenticator app's code does not, the app entry is wrong (old entry, a mistyped setup key) or the phone clock is off. Fix the app: turn on automatic time (Google Authenticator: Settings > Time correction for codes > Sync now), delete old entries, run `reset-admin-totp` and add the new key. Do not use the command above as a daily way to sign in: it needs shell access to the node and bypasses the second factor. Treat it as emergency access only.
+
 ## Security notes
 
 - The repository is public. No AWS keys, passwords or app passwords belong in it. AWS access uses OIDC; application secrets live in SSM Parameter Store.
