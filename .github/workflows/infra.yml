@@ -80,7 +80,6 @@ jobs:
   # Runs only after a human approves the "production" environment.
   apply:
     needs: plan
-    if: false # temporarily disabled; Terraform Plan remains enabled
     runs-on: ubuntu-latest
     environment: production
     permissions:
