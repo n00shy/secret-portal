@@ -79,7 +79,7 @@ Do the steps in this order. The `infra/` and `deploy/` READMEs have the details.
    ```bash
    kubectl -n secret-portal exec -it deploy/backend -- python -m app.cli create-admin --email <you>
    ```
-   It prints an `otpauth://` URI once. In your authenticator app choose "enter a setup key" and use the value after `secret=`.
+   It shows a QR code in the terminal. Scan it with your authenticator app, then type the 6-digit code the app shows. The admin is created only after that code is valid, so a bad enrollment can never lock you out.
 9. **Check:** `kubectl -n secret-portal get pods,certificate` (pods Running, certificate READY True), sign in, try "Forgot password", invite a second email.
 
 ### Day-2 operations
@@ -87,7 +87,7 @@ Do the steps in this order. The `infra/` and `deploy/` READMEs have the details.
 | Task | How |
 |---|---|
 | Update the app | Wait for green CI on `main`, rerun `deploy.sh` with the new `IMAGE_TAG` |
-| Admin lost the authenticator | `kubectl -n secret-portal exec -it deploy/backend -- python -m app.cli reset-admin-totp --email <you>` |
+| Admin lost the authenticator (QR shown, new secret active only after you enter a valid code) | `kubectl -n secret-portal exec -it deploy/backend -- python -m app.cli reset-admin-totp --email <you>` |
 | Print the code the server expects (debug) | see the Troubleshooting table below |
 | Reset the login delay counters | `kubectl -n secret-portal rollout restart deploy/backend` |
 | Resend an invitation | Resend button in the admin user list |
@@ -109,7 +109,7 @@ The node runs 24/7, so tear it down when you are only testing: run `terraform de
 | `Not authorized to perform sts:AssumeRoleWithWebIdentity` | New GitHub repositories use immutable OIDC subjects (`repo:<owner>@<id>/<repo>@<id>`), not `repo:owner/name` | Trust policy in `infra/bootstrap/main.tf` uses the immutable prefix. Check yours with `gh api repos/<owner>/<repo>/actions/oidc/customization/sub` |
 | Invitation or reset email never arrives; API answers 502 | No SMTP configured (`SMTP_USER` and the `smtp-password` SSM parameter are optional in `deploy.sh`) | Gmail needs 2-Step Verification and an App Password (https://myaccount.google.com/apppasswords); store it in SSM and rerun `deploy.sh` with `SMTP_USER`. The app password only works for the account that created it |
 | "Invalid email, password or authenticator code" | One message covers four causes: wrong password, wrong code, reused code, or the per-account delay | Run the debug command below. A TOTP code is accepted once; after 4 failures the delay grows to 15 minutes |
-| Authenticator entry never matches | Old entry from a previous deployment, or the setup key was copied wrongly, or the phone clock is not automatic | Delete old entries, run `reset-admin-totp`, add the new key |
+| Authenticator entry never matches | Old entry from a previous deployment, or the setup key was copied wrongly, or the phone clock is not automatic | Delete old entries, run `reset-admin-totp`, scan the QR and confirm with a code (the old secret stays active until the new one is confirmed) |
 | `create-admin` says bootstrap is disabled | The database already has users | Use `reset-admin-totp` instead |
 | Invite link opens but the email host is wrong | `APP_URL` comes from `APP_HOST` | Rerun `deploy.sh` with the right hostname |
 

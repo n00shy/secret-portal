@@ -70,19 +70,52 @@ def test_delayed_account_is_rejected(monkeypatch):
     assert error.value.status_code == 429
 
 
-def test_reset_admin_totp_replaces_secret(portal, monkeypatch, capsys):
+def _cli_db(monkeypatch):
     import contextlib
 
-    from sqlalchemy import select
-
-    from app.cli import reset_admin_totp
     from app.db import get_db
-    from app.models import User
 
     db = next(app.dependency_overrides[get_db]())
     monkeypatch.setattr("app.cli.SessionLocal", lambda: contextlib.nullcontext(db))
+    return db
+
+
+def _answer_with_real_code(monkeypatch):
+    seen = {}
+    real = pyotp.random_base32
+
+    def fake_random():
+        seen["secret"] = real()
+        return seen["secret"]
+
+    monkeypatch.setattr("app.cli.pyotp.random_base32", fake_random)
+    monkeypatch.setattr("builtins.input", lambda prompt="": pyotp.TOTP(seen["secret"]).now())
+
+
+def test_reset_admin_totp_activates_only_after_a_valid_code(portal, monkeypatch, capsys):
+    from sqlalchemy import select
+
+    from app.cli import reset_admin_totp
+    from app.models import User
+
+    db = _cli_db(monkeypatch)
     old = db.scalar(select(User).where(User.email == "admin@example.com")).totp_secret
+    _answer_with_real_code(monkeypatch)
     reset_admin_totp("admin@example.com")
     user = db.scalar(select(User).where(User.email == "admin@example.com"))
     assert user.totp_secret != old and user.last_totp_step is None
-    assert "otpauth://" in capsys.readouterr().out
+    assert "Scan this QR code" in capsys.readouterr().out
+
+
+def test_reset_admin_totp_keeps_old_secret_when_code_is_wrong(portal, monkeypatch):
+    from sqlalchemy import select
+
+    from app.cli import reset_admin_totp
+    from app.models import User
+
+    db = _cli_db(monkeypatch)
+    old = db.scalar(select(User).where(User.email == "admin@example.com")).totp_secret
+    monkeypatch.setattr("builtins.input", lambda prompt="": "000000")
+    with pytest.raises(SystemExit):
+        reset_admin_totp("admin@example.com")
+    assert db.scalar(select(User).where(User.email == "admin@example.com")).totp_secret == old
