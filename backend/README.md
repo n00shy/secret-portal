@@ -15,6 +15,7 @@ FastAPI application for the Secret Portal.
 - Mandatory TOTP verification for Admin accounts.
 - TOTP secrets encrypted at rest using a key supplied outside the repository.
 - One-time local Admin bootstrap command; no public registration endpoint.
+- Email-based password reset with a 30-minute, single-use link; completing a reset revokes all active sessions.
 
 ## Local development
 
@@ -82,7 +83,6 @@ Environment variables are loaded through Pydantic Settings. Never commit `.env`,
 ## Current limitations
 
 - Reactivation and broader role management are not implemented.
-- No password-reset email flow yet.
 - Redis is required for login throttling. If Redis is unavailable, login returns HTTP 503 rather than bypassing protection. Configure trusted proxy handling before deploying behind a reverse proxy; the limiter deliberately does not trust arbitrary `X-Forwarded-For` headers.
 - The bootstrap command is intended for a single initial operator and must not be run concurrently.
 
