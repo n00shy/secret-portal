@@ -80,6 +80,9 @@ jobs:
   # Runs only after a human approves the "production" environment.
   apply:
     needs: plan
+    # FROZEN. To unfreeze, replace the next line with:
+    #   if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.AWS_APPLY_ROLE_ARN != ''
+    if: false
     runs-on: ubuntu-latest
     environment: production
     permissions:
